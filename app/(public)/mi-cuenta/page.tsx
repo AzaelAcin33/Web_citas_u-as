@@ -1,6 +1,7 @@
 import { requireUser } from '@/lib/auth'
 import { logoutUser } from '@/actions/auth/auth'
 import Link from 'next/link'
+import PreferencesSettings from "@/components/account/PreferencesSettings";
 
 export default async function MiCuentaPage() {
   const user = await requireUser()
@@ -38,6 +39,7 @@ export default async function MiCuentaPage() {
           </div>
 
         </section>
+        <PreferencesSettings />
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
 
