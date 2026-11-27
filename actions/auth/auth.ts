@@ -116,3 +116,25 @@ export async function logoutUser() {
 
     redirect('/')
 }
+
+export async function forgotPassword(formData: FormData) {
+    const supabase = await createClient();
+
+    const email = String(formData.get("email") ?? "")
+        .trim()
+        .toLowerCase();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        redirect("/recuperar-password?error=email");
+    }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/reset-password`,
+    });
+
+    if (error) {
+        console.error("Error solicitando recuperación:", error.message);
+    }
+
+    redirect("/recuperar-password?sent=true");
+}
