@@ -124,7 +124,7 @@ export async function forgotPassword(formData: FormData) {
         .trim()
         .toLowerCase();
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email || email.length > 254 || !isValidEmail(email)) {
         redirect("/recuperar-password?error=email");
     }
 

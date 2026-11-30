@@ -68,8 +68,8 @@ export default function LoginPage() {
                     setPassword("Cliente2026!");
                   }}
                   className={`py-2.5 px-3 rounded-xl text-xs font-medium transition-colors ${accountType === "customer"
-                      ? "bg-[#FAF9F7] text-[#2D2C28] shadow-2xs"
-                      : "text-[#5B5650] hover:text-[#2D2C28]"
+                    ? "bg-[#FAF9F7] text-[#2D2C28] shadow-2xs"
+                    : "text-[#5B5650] hover:text-[#2D2C28]"
                     }`}
                 >
                   Acceso Clientas
@@ -82,8 +82,8 @@ export default function LoginPage() {
                     setPassword("AdminAtelier2026!");
                   }}
                   className={`py-2.5 px-3 rounded-xl text-xs font-medium transition-colors ${accountType === "admin"
-                      ? "bg-[#2D2C28] text-[#FAF9F7] shadow-2xs"
-                      : "text-[#5B5650] hover:text-[#2D2C28]"
+                    ? "bg-[#2D2C28] text-[#FAF9F7] shadow-2xs"
+                    : "text-[#5B5650] hover:text-[#2D2C28]"
                     }`}
                 >
                   Acceso Administración
@@ -137,6 +137,15 @@ export default function LoginPage() {
                     placeholder="Introduce tu contraseña"
                     className="w-full px-4 py-3 rounded-xl bg-[#F7F4EF] border border-[#B6AEA1] text-[#2D2C28] focus:outline-none focus:border-[#2D2C28]"
                   />
+                </div>
+
+                <div className="text-right">
+                  <Link
+                    href="/recuperar-password"
+                    className="text-sm text-gray-500 underline hover:text-gray-800"
+                  >
+                    ¿Has olvidado tu contraseña?
+                  </Link>
                 </div>
 
                 <button
