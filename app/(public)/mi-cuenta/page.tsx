@@ -2,9 +2,32 @@ import { requireUser } from '@/lib/auth'
 import { logoutUser } from '@/actions/auth/auth'
 import Link from 'next/link'
 import PreferencesSettings from "@/components/account/PreferencesSettings";
+import { updateProfile } from "@/actions/account/update-profile";
+import { createClient } from "@/lib/supabase-server";
 
-export default async function MiCuentaPage() {
+export default async function MiCuentaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ success?: string; error?: string }>;
+}) {
+  const params = await searchParams;
   const user = await requireUser()
+
+  const supabase = await createClient();
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("phone")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const { data: customer } = await supabase
+    .from("customers")
+    .select("phone")
+    .eq("profile_id", user.id)
+    .maybeSingle();
+
+  const phone = profile?.phone || customer?.phone || "";
 
   return (
     <main className="min-h-screen bg-[#f7f4ee] px-6 py-16">
@@ -24,19 +47,78 @@ export default async function MiCuentaPage() {
             Mis datos personales
           </h2>
 
-          <div className="space-y-5">
+          { /* Mensajes de resultado */}
+
+          {params.success === "profile-updated" && (
+            <p className="mb-5 rounded-xl bg-green-50 p-4 text-sm text-green-700">
+              Tus datos se han actualizado correctamente.
+            </p>
+          )}
+
+          {params.error && (
+            <p className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+              No se pudieron actualizar tus datos. Comprueba la información e inténtalo de nuevo.
+            </p>
+          )}
+
+          <form action={updateProfile} className="space-y-5">
 
             <div>
-              <p className="text-sm text-gray-500">Nombre</p>
-              <p className="font-medium">{user.fullName || 'Sin nombre'}</p>
+              <label className="mb-2 block text-sm text-gray-500">
+                Nombre completo
+              </label>
+
+              <input
+                type="text"
+                name="full_name"
+                defaultValue={user.fullName}
+                maxLength={100}
+                required
+                className="w-full rounded-xl border border-[#e5ded1] px-4 py-3 outline-none focus:border-[#b6aea1]"
+              />
             </div>
 
             <div>
-              <p className="text-sm text-gray-500">Correo electrónico</p>
-              <p className="font-medium">{user.email}</p>
+              <label className="mb-2 block text-sm text-gray-500">
+                Correo electrónico
+              </label>
+
+              <input
+                type="email"
+                value={user.email}
+                disabled
+                className="w-full rounded-xl border border-[#e5ded1] bg-gray-100 px-4 py-3 text-gray-500"
+              />
+
+              <p className="mt-1 text-xs text-gray-400">
+                El correo electrónico no se puede modificar desde aquí.
+              </p>
             </div>
 
-          </div>
+            <div>
+              <label className="mb-2 block text-sm text-gray-500">
+                Teléfono
+              </label>
+
+              <input
+                type="tel"
+                name="phone"
+                defaultValue={phone}
+                maxLength={20}
+                required
+                placeholder="+34 600 000 000"
+                className="w-full rounded-xl border border-[#e5ded1] px-4 py-3 outline-none focus:border-[#b6aea1]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="rounded-xl bg-[#292824] px-6 py-3 font-medium text-white transition hover:bg-[#45433e]"
+            >
+              Guardar cambios
+            </button>
+
+          </form>
 
         </section>
         <PreferencesSettings />

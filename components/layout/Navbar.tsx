@@ -21,24 +21,59 @@ export default function Navbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [displayName, setDisplayName] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data, error }) => {
-      //console.log("USUARIO NAVBAR:", data.user);
-      //console.log("ERROR AUTH:", error);
+    supabase.auth.getUser().then(async ({ data }) => {
+      const currentUser = data.user;
 
-      setUser(data.user);
+      setUser(currentUser);
+
+      if (currentUser) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", currentUser.id)
+          .maybeSingle();
+
+        setDisplayName(
+          profile?.full_name ||
+          currentUser.user_metadata?.full_name ||
+          ""
+        );
+      } else {
+        setDisplayName("");
+      }
+
       setLoading(false);
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const currentUser = session?.user ?? null;
+
+      setUser(currentUser);
+
+      if (currentUser) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", currentUser.id)
+          .maybeSingle();
+
+        setDisplayName(
+          profile?.full_name ||
+          currentUser.user_metadata?.full_name ||
+          ""
+        );
+      } else {
+        setDisplayName("");
+      }
     });
     return () => subscription.unsubscribe();
   }, []);
@@ -111,7 +146,7 @@ export default function Navbar() {
                 onClick={() => setProfileOpen(!profileOpen)}
                 className="px-4 py-2.5 rounded-full border border-[#B6AEA1] text-sm font-medium"
               >
-                {user.user_metadata?.full_name?.split(" ")[0] || "Mi perfil"}
+                {displayName.split(" ")[0] || "Mi perfil"}
               </button>
 
               {profileOpen && (
