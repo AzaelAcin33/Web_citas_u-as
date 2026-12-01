@@ -48,7 +48,48 @@ export default async function MisReservasPage() {
         console.error('Error consultando reservas:', error.message)
     }
 
+    const appointmentIds = (appointments ?? []).map(
+        (appointment) => appointment.id
+    );
+
+    const { data: payments, error: paymentsError } = await supabase
+        .from('payments')
+        .select(`
+        id,
+        appointment_id,
+        amount,
+        currency,
+        payment_type,
+        status,
+        paid_at,
+        created_at
+    `)
+        .in('appointment_id', appointmentIds)
+        .order('created_at', { ascending: false });
+
+    if (paymentsError) {
+        console.error('Error consultando pagos:', paymentsError.message);
+    }
+
     const reservations = appointments ?? []
+
+    const paymentRecords = payments ?? [];
+
+    function getAppointmentPayments(appointmentId: string) {
+        return paymentRecords.filter(
+            (payment) => payment.appointment_id === appointmentId
+        );
+    }
+
+    function paymentStatusLabel(status: string) {
+        const labels: Record<string, string> = {
+            pending: 'Pendiente',
+            approved: 'Pagado',
+            failed: 'Fallido',
+            refunded: 'Reembolsado',
+        };
+        return labels[status] ?? status;
+    }
 
     const upcoming = reservations.filter(
         (appointment) =>
@@ -107,11 +148,30 @@ export default async function MisReservasPage() {
         appointment: (typeof reservations)[number]
         showDetails?: boolean
     }) {
-        const remaining = Math.max(
+        //const remaining = Math.max(
+        //      0,
+        //    Number(appointment.price_snapshot) -
+        //    Number(appointment.deposit_required)
+        //)
+
+        const appointmentPayments = getAppointmentPayments(appointment.id);
+
+        const paidAmount = appointmentPayments.reduce((total, payment) => {
+            if (payment.status !== 'approved') return total;
+
+            if (payment.payment_type === 'refund') {
+                return total - Number(payment.amount);
+            }
+
+            return total + Number(payment.amount);
+        }, 0);
+
+        const safePaidAmount = Math.max(0, paidAmount);
+
+        const remainingAmount = Math.max(
             0,
-            Number(appointment.price_snapshot) -
-            Number(appointment.deposit_required)
-        )
+            Number(appointment.price_snapshot) - safePaidAmount
+        );
 
         return (
             <details className="group overflow-hidden rounded-2xl border border-[#e5ded1] bg-white shadow-sm">
@@ -198,31 +258,117 @@ export default async function MisReservasPage() {
                     </div>
 
                     <div className="mt-6 rounded-xl border border-[#e5ded1] bg-white p-5">
-                        <h4 className="mb-4 font-semibold">
+
+                        <h4 className="mb-5 font-semibold">
                             Resumen económico
                         </h4>
 
-                        <div className="space-y-3 text-sm">
+                        <div className="space-y-4 text-sm">
+
                             <div className="flex justify-between gap-3">
-                                <span className="text-gray-500">Precio del servicio</span>
-                                <span>{Number(appointment.price_snapshot).toFixed(2)} €</span>
+                                <span className="text-gray-500">Importe total del servicio</span>
+                                <span className="font-semibold">
+                                    {Number(appointment.price_snapshot).toFixed(2)} €
+                                </span>
+                            </div>
+
+                            <div className="rounded-xl bg-[#e3dac9] p-4">
+                                <div className="flex justify-between gap-3">
+                                    <div>
+                                        <p className="font-medium">Anticipo requerido (50%)</p>
+                                        <p className="mt-1 text-xs text-gray-600">
+                                            Para confirmar tu reserva
+                                        </p>
+                                    </div>
+
+                                    <span className="text-lg font-semibold">
+                                        {Number(appointment.deposit_required).toFixed(2)} €
+                                    </span>
+                                </div>
                             </div>
 
                             <div className="flex justify-between gap-3">
-                                <span className="text-gray-500">Anticipo requerido</span>
-                                <span>{Number(appointment.deposit_required).toFixed(2)} €</span>
+                                <span className="text-gray-500">Importe pagado</span>
+                                <span className="font-semibold text-green-700">
+                                    {safePaidAmount.toFixed(2)} €
+                                </span>
                             </div>
 
-                            <div className="flex justify-between gap-3 border-t border-gray-100 pt-3 font-semibold">
-                                <span>Importe restante estimado</span>
-                                <span>{remaining.toFixed(2)} €</span>
+                            <div className="flex justify-between gap-3 border-t border-gray-100 pt-4 font-semibold">
+                                <span>Pendiente de pago</span>
+                                <span>
+                                    {remainingAmount.toFixed(2)} €
+                                </span>
                             </div>
+
                         </div>
 
-                        <p className="mt-3 text-xs text-gray-400">
-                            El importe restante es una estimación calculada a partir del precio y el anticipo requerido.
-                            No confirma por sí solo que el anticipo haya sido pagado.
-                        </p>
+                        <div className="mt-5 border-t border-gray-100 pt-4">
+
+                            <h5 className="mb-3 font-semibold">
+                                Historial de pagos
+                            </h5>
+
+                            {appointmentPayments.length === 0 ? (
+
+                                <p className="text-sm text-gray-500">
+                                    Todavía no hay pagos registrados.
+                                </p>
+
+                            ) : (
+
+                                <div className="space-y-3">
+
+                                    {appointmentPayments.map((payment) => (
+
+                                        <div
+                                            key={payment.id}
+                                            className="flex flex-wrap justify-between gap-2 text-sm"
+                                        >
+                                            <div>
+                                                <p className="font-medium">
+                                                    {payment.payment_type === 'deposit'
+                                                        ? 'Señal'
+                                                        : payment.payment_type === 'remaining'
+                                                            ? 'Pago restante'
+                                                            : payment.payment_type === 'full'
+                                                                ? 'Pago completo'
+                                                                : 'Reembolso'}
+                                                </p>
+
+                                                <p className="text-xs text-gray-500">
+                                                    {payment.paid_at
+                                                        ? formatDate(payment.paid_at)
+                                                        : formatDate(payment.created_at)}
+                                                </p>
+                                            </div>
+
+                                            <div className="text-right">
+                                                <p className="font-semibold">
+                                                    {Number(payment.amount).toFixed(2)} €
+                                                </p>
+
+                                                <span className={`text-xs ${payment.status === 'approved'
+                                                        ? 'text-green-700'
+                                                        : payment.status === 'pending'
+                                                            ? 'text-amber-700'
+                                                            : payment.status === 'refunded'
+                                                                ? 'text-purple-700'
+                                                                : 'text-red-700'
+                                                    }`}>
+                                                    {paymentStatusLabel(payment.status)}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                    ))}
+
+                                </div>
+
+                            )}
+
+                        </div>
+
                     </div>
 
                     {appointment.notes && (

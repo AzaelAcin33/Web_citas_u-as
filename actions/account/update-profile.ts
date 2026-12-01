@@ -12,7 +12,7 @@ export async function updateProfile(formData: FormData) {
     const phone = String(formData.get("phone") ?? "").trim();
 
     if (!fullName || fullName.length > 100) {
-        redirect("/mi-cuebta?error=invalid-name");
+        redirect("/mi-cuenta?error=invalid-name");
     }
 
     if (!phone || phone.length > 20 || !/^[+0-9\s()-]+$/.test(phone)) {
