@@ -4,13 +4,15 @@ import Link from 'next/link'
 import PreferencesSettings from "@/components/account/PreferencesSettings";
 import { updateProfile } from "@/actions/account/update-profile";
 import { createClient } from "@/lib/supabase-server";
+import DeleteAccountForm from "@/components/account/DeleteAccountForm";
 
 export default async function MiCuentaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ success?: string; error?: string }>;
+  searchParams: Promise<{ success?: string; error?: string; accountDeleted?: string; }>;
 }) {
   const params = await searchParams;
+  const accountDeleted = params.accountDeleted === "1";
   const user = await requireUser()
 
   const supabase = await createClient();
@@ -41,6 +43,12 @@ export default async function MiCuentaPage({
           Bienvenid@ a tu espacio personal.
         </p>
 
+        {accountDeleted && (
+          <p className="mb-6 rounded-xl bg-green-50 p-4 text-sm text-green-700">
+            Tu cuenta se ha eliminado correctamente. Gracias por haber confiado en L'Atelier Nails.
+          </p>
+        )}
+
         <section className="rounded-2xl border border-[#e5ded1] bg-white p-8 shadow-sm">
 
           <h2 className="mb-6 text-2xl font-serif">
@@ -57,10 +65,31 @@ export default async function MiCuentaPage({
 
           {params.error && (
             <p className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">
-              No se pudieron actualizar tus datos. Comprueba la información e inténtalo de nuevo.
+              {params.error === "delete-invalid" &&
+                "Introduce tu contraseña para continuar."}
+
+              {params.error === "delete-forbidden" &&
+                "Esta cuenta no tiene permisos para realizar esta acción."}
+
+              {params.error === "delete-password" &&
+                "La contraseña introducida no es correcta."}
+
+              {params.error === "delete-customer" &&
+                "No hemos podido preparar la eliminación de tu cuenta. Inténtalo más tarde."}
+
+              {params.error === "delete-account" &&
+                "No hemos podido eliminar tu cuenta. Tus datos podrían necesitar una revisión."}
+
+              {![
+                "delete-invalid",
+                "delete-forbidden",
+                "delete-password",
+                "delete-customer",
+                "delete-account"
+              ].includes(params.error) &&
+                "No se pudieron actualizar tus datos. Comprueba la información e inténtalo de nuevo."}
             </p>
           )}
-
           <form action={updateProfile} className="space-y-5">
 
             <div>
@@ -122,6 +151,8 @@ export default async function MiCuentaPage({
 
         </section>
         <PreferencesSettings />
+
+        <DeleteAccountForm />
 
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
 
