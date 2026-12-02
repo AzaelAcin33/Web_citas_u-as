@@ -1,212 +1,257 @@
 import Link from "next/link";
-import {
-  INITIAL_APPOINTMENTS,
-  INITIAL_COURSES,
-  INITIAL_COURSE_ENROLLMENTS,
-  INITIAL_COURSE_SESSIONS,
-  INITIAL_CUSTOMERS,
-  INITIAL_PAYMENTS,
-  INITIAL_SERVICES,
-} from "@/lib/mock-data";
+import { createClient } from "@/lib/supabase-server";
 
-export default function AdminDashboardPage() {
-  const totalDeposits = INITIAL_PAYMENTS.filter(
-    (p) => p.status === "approved"
-  ).reduce((acc, p) => acc + p.amount, 0);
+export default async function AdminDashboardPage() {
+  const supabase = await createClient();
+
+  const now = new Date();
+  const startOfMonth = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    1
+  ).toISOString();
+
+  // Citas futuras
+  const { count: upcomingCount } = await supabase
+    .from("appointments")
+    .select("*", { count: "exact", head: true })
+    .gte("starts_at", now.toISOString())
+    .neq("status", "cancelled");
+
+  // Citas pendientes de pago
+  const { count: pendingCount } = await supabase
+    .from("appointments")
+    .select("*", { count: "exact", head: true })
+    .eq("status", "pending_payment");
+
+  // Clientes registrados
+  const { count: customerCount } = await supabase
+    .from("customers")
+    .select("*", { count: "exact", head: true })
+    .not("profile_id", "is", null);
+
+  // Pagos aprobados del mes
+  const { data: payments } = await supabase
+    .from("payments")
+    .select("amount")
+    .eq("status", "approved")
+    .gte("paid_at", startOfMonth);
+
+  const monthlyRevenue = (payments ?? []).reduce(
+    (total, payment) => total + Number(payment.amount),
+    0
+  );
+
+  // Próximas reservas
+  const { data: appointments } = await supabase
+    .from("appointments")
+    .select(`
+      id,
+      customer_id,
+      starts_at,
+      status,
+      service_name_snapshot,
+      price_snapshot,
+      deposit_required,
+      notes
+    `)
+    .gte("starts_at", now.toISOString())
+    .neq("status", "cancelled")
+    .order("starts_at", { ascending: true })
+    .limit(6);
+
+  // Obtener nombres de las clientas
+  const customerIds = [
+    ...new Set((appointments ?? []).map((apt) => apt.customer_id))
+  ];
+
+  const { data: customers } = customerIds.length
+    ? await supabase
+        .from("customers")
+        .select("id, full_name")
+        .in("id", customerIds)
+    : { data: [] };
+
+  const getCustomerName = (customerId: string) =>
+    customers?.find((customer) => customer.id === customerId)
+      ?.full_name ?? "Cliente";
 
   return (
     <div className="space-y-8">
+
       {/* Cabecera */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <span className="text-xs uppercase tracking-[0.2em] text-[#878378] font-semibold">
-            Resumen Operativo
-          </span>
-          <h1 className="font-serif text-3xl font-semibold text-[#2D2C28] mt-1">
-            Panel de Administración
-          </h1>
-          <p className="text-xs text-[#5B5650] mt-1">
-            Gestiona tus servicios de uñas, reservas con anticipo del 50%, cursos, galería y clientes desde móvil u ordenador.
-          </p>
-        </div>
+      <div>
+        <span className="text-xs uppercase tracking-[0.2em] text-[#878378] font-semibold">
+          Resumen operativo
+        </span>
 
-        <div className="flex flex-wrap gap-2.5">
-          <Link
-            href="/admin/servicios"
-            className="px-4 py-2.5 rounded-xl bg-[#E3DAC9] text-[#2D2C28] text-xs font-medium hover:bg-[#B6AEA1]"
-          >
-            Nuevo Servicio de Uñas
-          </Link>
-          <Link
-            href="/admin/cursos"
-            className="px-4 py-2.5 rounded-xl bg-[#2D2C28] text-[#FAF9F7] text-xs font-medium hover:bg-[#5B5650]"
-          >
-            Nueva Convocatoria de Curso
-          </Link>
-        </div>
+        <h1 className="font-serif text-3xl font-semibold text-[#2D2C28] mt-1">
+          Panel de Administración
+        </h1>
+
+        <p className="text-sm text-[#5B5650] mt-2">
+          Bienvenida al centro de gestión de L'Atelier Nails.
+        </p>
       </div>
 
-      {/* Métricas principales */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-[#F7F4EF] border border-[#EBE5D9] space-y-1">
-          <span className="text-xs text-[#878378]">Citas en Agenda</span>
-          <p className="font-serif text-3xl font-semibold text-[#2D2C28]">
-            {INITIAL_APPOINTMENTS.length}
-          </p>
-          <span className="text-[11px] text-[#5B5650] block">
-            2 confirmadas con anticipo · 1 pendiente
-          </span>
-        </div>
+      {/* Métricas */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
-        <div className="p-5 rounded-2xl bg-[#E3DAC9]/60 border border-[#B6AEA1] space-y-1">
-          <span className="text-xs text-[#5B5650]">Ingresos Confirmados</span>
-          <p className="font-serif text-3xl font-semibold text-[#2D2C28]">
-            {totalDeposits.toFixed(2)} €
-          </p>
-          <span className="text-[11px] text-[#5B5650] block">
-            Anticipos del 50% y matrículas de cursos
-          </span>
-        </div>
+        <MetricCard
+          title="Próximas citas"
+          value={upcomingCount ?? 0}
+          description="Reservas futuras"
+        />
 
-        <div className="p-5 rounded-2xl bg-[#F7F4EF] border border-[#EBE5D9] space-y-1">
-          <span className="text-xs text-[#878378]">Servicios de Uñas Activos</span>
-          <p className="font-serif text-3xl font-semibold text-[#2D2C28]">
-            {INITIAL_SERVICES.length}
-          </p>
-          <span className="text-[11px] text-[#5B5650] block">
-            Distribuidos en 4 categorías
-          </span>
-        </div>
+        <MetricCard
+          title="Pendientes de pago"
+          value={pendingCount ?? 0}
+          description="Citas pendientes de anticipo"
+        />
 
-        <div className="p-5 rounded-2xl bg-[#F7F4EF] border border-[#EBE5D9] space-y-1">
-          <span className="text-xs text-[#878378]">Cursos y Alumnas</span>
-          <p className="font-serif text-3xl font-semibold text-[#2D2C28]">
-            {INITIAL_COURSES.length} cursos · {INITIAL_COURSE_ENROLLMENTS.length} alumnas
-          </p>
-          <span className="text-[11px] text-[#5B5650] block">
-            {INITIAL_COURSE_SESSIONS.length} convocatorias activas
-          </span>
-        </div>
+        <MetricCard
+          title="Ingresos del mes"
+          value={`${monthlyRevenue.toFixed(2)} €`}
+          description="Pagos aprobados"
+        />
+
+        <MetricCard
+          title="Clientas registradas"
+          value={customerCount ?? 0}
+          description="Cuentas de clientas"
+        />
+
       </div>
 
+      {/* Contenido */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Próximas citas */}
-        <div className="lg:col-span-7 rounded-3xl bg-[#FAF9F7] border border-[#EBE5D9] p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-serif text-xl font-semibold text-[#2D2C28]">
-              Próximas Reservas en Agenda
+
+        {/* Agenda */}
+        <section className="lg:col-span-8 rounded-3xl bg-white border border-[#EBE5D9] p-6">
+
+          <div className="flex items-center justify-between gap-3 mb-5">
+            <h2 className="font-serif text-xl font-semibold">
+              Próximas reservas
             </h2>
+
             <Link
               href="/admin/reservas"
-              className="text-xs font-medium text-[#2D2C28] underline"
+              className="text-xs underline font-medium"
             >
-              Ver todas las reservas
+              Ver todas
             </Link>
           </div>
 
           <div className="space-y-3">
-            {INITIAL_APPOINTMENTS.map((apt) => {
-              const customer = INITIAL_CUSTOMERS.find(
-                (c) => c.id === apt.customer_id
-              );
-              return (
+
+            {appointments?.length ? (
+              appointments.map((apt) => (
                 <div
                   key={apt.id}
-                  className="p-4 rounded-2xl bg-[#F7F4EF] border border-[#EBE5D9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  className="p-4 rounded-2xl bg-[#F7F4EF] border border-[#EBE5D9] flex flex-col sm:flex-row sm:justify-between gap-3"
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <strong className="text-sm text-[#2D2C28]">
-                        {customer?.full_name}
-                      </strong>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-medium ${
-                          apt.status === "confirmed"
-                            ? "bg-[#E3DAC9] text-[#2D2C28]"
-                            : apt.status === "pending_payment"
-                            ? "bg-[#EBE5D9] text-[#878378]"
-                            : "bg-[#2D2C28] text-[#FAF9F7]"
-                        }`}
-                      >
-                        {apt.status === "confirmed"
-                          ? "Confirmada (50% pagado)"
-                          : apt.status === "pending_payment"
-                          ? "Pendiente de anticipo"
-                          : "Completada"}
-                      </span>
-                    </div>
-                    <p className="text-[#5B5650] font-medium">
+                  <div>
+                    <strong className="text-sm">
+                      {getCustomerName(apt.customer_id)}
+                    </strong>
+
+                    <p className="text-sm text-[#5B5650] mt-1">
                       {apt.service_name_snapshot}
                     </p>
-                    <p className="text-[#878378]">
-                      Fecha: {new Date(apt.starts_at).toLocaleDateString("es-ES")} · Notas:{" "}
-                      {apt.notes || "Sin observaciones"}
+
+                    <p className="text-xs text-[#878378] mt-1">
+                      {new Date(apt.starts_at).toLocaleString("es-ES", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                        timeZone: "Europe/Madrid",
+                      })}
+                    </p>
+
+                    <span className="text-xs text-[#878378] block mt-1">
+                      {apt.status === "confirmed"
+                        ? "Confirmada"
+                        : apt.status === "pending_payment"
+                        ? "Pendiente de pago"
+                        : apt.status}
+                    </span>
+                  </div>
+
+                  <div className="sm:text-right">
+                    <strong className="font-serif text-lg">
+                      {Number(apt.price_snapshot).toFixed(2)} €
+                    </strong>
+
+                    <p className="text-xs text-[#878378]">
+                      Anticipo: {Number(apt.deposit_required).toFixed(2)} €
                     </p>
                   </div>
-
-                  <div className="text-right shrink-0">
-                    <span className="block font-serif text-base font-semibold text-[#2D2C28]">
-                      {apt.price_snapshot} €
-                    </span>
-                    <span className="text-[11px] text-[#5B5650]">
-                      Anticipo: {apt.deposit_required} €
-                    </span>
-                  </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+              ))
+            ) : (
+              <p className="text-sm text-[#878378] py-8 text-center">
+                No hay próximas reservas.
+              </p>
+            )}
 
-        {/* Accesos directos */}
-        <div className="lg:col-span-5 rounded-3xl bg-[#F1EDE4] border border-[#E3DAC9] p-6 space-y-4">
-          <h2 className="font-serif text-xl font-semibold text-[#2D2C28]">
-            Gestión Rápida del Estudio
+          </div>
+        </section>
+
+        {/* Accesos rápidos */}
+        <section className="lg:col-span-4 rounded-3xl bg-[#F1EDE4] border border-[#E3DAC9] p-6">
+
+          <h2 className="font-serif text-xl font-semibold mb-5">
+            Gestión rápida
           </h2>
-          <div className="grid grid-cols-1 gap-3 text-xs">
+
+          <div className="space-y-3">
+
             {[
-              {
-                href: "/admin/servicios",
-                title: "Modificar Servicios y Precios",
-                desc: "Añade o edita servicios de manicura, gel, acrílico y actualiza sus precios o fotografías.",
-              },
-              {
-                href: "/admin/cursos",
-                title: "Modificar Cursos y Convocatorias",
-                desc: "Crea nuevos cursos de uñas, ajusta las plazas disponibles y revisa las alumnas inscritas.",
-              },
-              {
-                href: "/admin/galeria",
-                title: "Actualizar Galería de Trabajos",
-                desc: "Publica nuevas fotografías de uñas realizadas en el estudio y organiza su orden.",
-              },
-              {
-                href: "/admin/clientes",
-                title: "Consultar Fichas de Clientas",
-                desc: "Revisa todas las citas pasadas, preferencias de diseño y pagos de cada clienta.",
-              },
-              {
-                href: "/admin/configuracion",
-                title: "Horarios, Festivos y Datos del Local",
-                desc: "Actualiza la dirección del local, teléfono, horario semanal o bloqueos de agenda.",
-              },
-            ].map((card) => (
+              { href: "/admin/reservas", title: "Gestionar reservas" },
+              { href: "/admin/servicios", title: "Gestionar servicios" },
+              { href: "/admin/cursos", title: "Gestionar cursos" },
+              { href: "/admin/galeria", title: "Gestionar galería" },
+              { href: "/admin/clientes", title: "Gestionar clientas" },
+              { href: "/admin/configuracion", title: "Configuración" },
+            ].map((item) => (
               <Link
-                key={card.href}
-                href={card.href}
-                className="p-4 rounded-2xl bg-[#FAF9F7] border border-[#E3DAC9] hover:border-[#2D2C28] transition-all block"
+                key={item.href}
+                href={item.href}
+                className="block rounded-xl bg-white border border-[#E3DAC9] p-4 text-sm font-medium hover:border-[#2D2C28] transition"
               >
-                <strong className="font-serif text-sm text-[#2D2C28] block">
-                  {card.title}
-                </strong>
-                <span className="text-[#5B5650] mt-1 block leading-relaxed">
-                  {card.desc}
-                </span>
+                {item.title} →
               </Link>
             ))}
+
           </div>
-        </div>
+        </section>
+
       </div>
+    </div>
+  );
+}
+
+function MetricCard({
+  title,
+  value,
+  description,
+}: {
+  title: string;
+  value: string | number;
+  description: string;
+}) {
+  return (
+    <div className="p-5 rounded-2xl bg-white border border-[#EBE5D9]">
+      <span className="text-xs text-[#878378]">
+        {title}
+      </span>
+
+      <p className="font-serif text-3xl font-semibold text-[#2D2C28] mt-2">
+        {value}
+      </p>
+
+      <span className="text-[11px] text-[#5B5650] block mt-1">
+        {description}
+      </span>
     </div>
   );
 }
