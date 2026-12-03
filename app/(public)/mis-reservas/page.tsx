@@ -1,6 +1,7 @@
 import { requireUser } from '@/lib/auth'
 import { createClient } from '@/lib/supabase-server'
 import Link from 'next/link'
+import CancelAppointmentButton from '@/components/account/CancelAppointmentButton'
 
 export default async function MisReservasPage() {
     const user = await requireUser()
@@ -349,12 +350,12 @@ export default async function MisReservasPage() {
                                                 </p>
 
                                                 <span className={`text-xs ${payment.status === 'approved'
-                                                        ? 'text-green-700'
-                                                        : payment.status === 'pending'
-                                                            ? 'text-amber-700'
-                                                            : payment.status === 'refunded'
-                                                                ? 'text-purple-700'
-                                                                : 'text-red-700'
+                                                    ? 'text-green-700'
+                                                    : payment.status === 'pending'
+                                                        ? 'text-amber-700'
+                                                        : payment.status === 'refunded'
+                                                            ? 'text-purple-700'
+                                                            : 'text-red-700'
                                                     }`}>
                                                     {paymentStatusLabel(payment.status)}
                                                 </span>
@@ -381,6 +382,15 @@ export default async function MisReservasPage() {
                             </p>
                         </div>
                     )}
+
+                    {showDetails &&
+                        (appointment.status === 'confirmed' ||
+                            appointment.status === 'pending_payment') && (
+                            <CancelAppointmentButton
+                                appointmentId={appointment.id}
+                                startsAt={appointment.starts_at}
+                            />
+                        )}
                 </div>
             </details>
         )

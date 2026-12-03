@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase-server";
 import { stripe } from "@/lib/stripe";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export async function POST(request: Request) {
     try {
@@ -85,7 +86,7 @@ export async function POST(request: Request) {
                             Number(booking.deposit_amount) * 100
                         ),
                     },
-                    quantity: 1
+                    quantity: 1,
                 },
             ],
             metadata: {
@@ -96,6 +97,25 @@ export async function POST(request: Request) {
             success_url: `${appUrl}/reservas?payment=success&session_id={CHECKOUT_SESSION_ID}`,
             cancel_url: `${appUrl}/reservas?payment=cancelled`,
         });
+
+        // Guardar el identificador de la sesión de Stripe.
+        const { error: paymentUpdateError } = await supabaseAdmin
+            .from("payments")
+            .update({
+                provider_reference: session.id,
+            })
+            .eq("id", booking.payment_id)
+            .eq("status", "pending");
+
+        if (paymentUpdateError) {
+            // Si no podemos guardar la sesión, intentamos cerrarla.
+            await stripe.checkout.sessions.expire(session.id);
+
+            throw new Error(
+                "No se pudo guardar la sesión de pago en Supabase."
+            );
+        }
+
         return NextResponse.json({
             url: session.url,
         });
