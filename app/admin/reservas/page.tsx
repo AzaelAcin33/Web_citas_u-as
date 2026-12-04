@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase";
 import { Appointment, AppointmentStatus, PaymentRecord } from "@/lib/types";
 import { cancelAppointment, confirmManualDeposit, registerRemainingPayment } from "../appointments";
+import AppointmentChangeRequests from "@/components/admin/AppointmentChangeRequests";
 
 export default function AdminReservasPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -201,6 +202,7 @@ export default function AdminReservasPage() {
       </div>
 
       {/* Lista de citas */}
+      <AppointmentChangeRequests />
       <div className="space-y-4">
         {filteredAppointments.map((apt) => {
           const customer = customers.find(

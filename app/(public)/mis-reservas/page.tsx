@@ -2,6 +2,7 @@ import { requireUser } from '@/lib/auth'
 import { createClient } from '@/lib/supabase-server'
 import Link from 'next/link'
 import CancelAppointmentButton from '@/components/account/CancelAppointmentButton'
+import ChangeAppointmentButton from "@/components/account/ChangeAppointmentButton";
 
 export default async function MisReservasPage() {
     const user = await requireUser()
@@ -383,14 +384,27 @@ export default async function MisReservasPage() {
                         </div>
                     )}
 
-                    {showDetails &&
-                        (appointment.status === 'confirmed' ||
-                            appointment.status === 'pending_payment') && (
+                    {showDetails && appointment.status === 'confirmed' && (
+                        <div className="space-y-3">
                             <CancelAppointmentButton
                                 appointmentId={appointment.id}
                                 startsAt={appointment.starts_at}
                             />
-                        )}
+
+                            <ChangeAppointmentButton
+                                appointmentId={appointment.id}
+                                startsAt={appointment.starts_at}
+                                endsAt={appointment.ends_at}
+                            />
+                        </div>
+                    )}
+
+                    {showDetails && appointment.status === 'pending_payment' && (
+                        <CancelAppointmentButton
+                            appointmentId={appointment.id}
+                            startsAt={appointment.starts_at}
+                        />
+                    )}
                 </div>
             </details>
         )
