@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase";
 import { Appointment, AppointmentStatus, PaymentRecord } from "@/lib/types";
 import { cancelAppointment, confirmManualDeposit, registerRemainingPayment } from "../appointments";
 import AppointmentChangeRequests from "@/components/admin/AppointmentChangeRequests";
+import RescheduleAppointment from "../../../components/admin/RescheduleAppointment";
 
 export default function AdminReservasPage() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -52,6 +53,24 @@ export default function AdminReservasPage() {
     }
     loadReservations();
   }, []);
+
+  const handleRescheduled = (
+    id: string,
+    newStartsAt: string,
+    newEndsAt: string
+  ) => {
+    setAppointments((prev) =>
+      prev.map((apt) =>
+        apt.id === id
+          ? {
+            ...apt,
+            starts_at: newStartsAt,
+            ends_at: newEndsAt,
+          }
+          : apt
+      )
+    );
+  };
 
   const updateAppointmentStatus = (id: string, status: AppointmentStatus) => {
     setAppointments((prev) =>
@@ -287,6 +306,17 @@ export default function AdminReservasPage() {
                       Confirmar Anticipo Manual
                     </button>
                   )}
+                  {(apt.status === "confirmed" ||
+                    apt.status === "pending_payment") && (
+                      <RescheduleAppointment
+                        appointmentId={apt.id}
+                        startsAt={apt.starts_at}
+                        endsAt={apt.ends_at}
+                        onRescheduled={(newStartsAt: string, newEndsAt: string) =>
+                          handleRescheduled(apt.id, newStartsAt, newEndsAt)
+                        }
+                      />
+                    )}
                   {apt.status === "confirmed" && pendingAmount > 0 && (
                     <button
                       type="button"
